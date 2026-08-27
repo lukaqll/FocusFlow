@@ -137,6 +137,45 @@ GET    /sessions/stats
 GET    /health
 ```
 
+## Mobile (Expo)
+
+### Pré-requisitos
+
+- Node.js 22+
+- Emulador Android configurado (Android Studio) ou dispositivo físico com Expo Go
+
+### Setup
+
+```bash
+cd mobile
+cp .env.example .env   # ajuste EXPO_PUBLIC_API_URL se necessário
+
+npm install --legacy-peer-deps
+```
+
+O `.env` padrão aponta para `http://10.0.2.2:3000`, que é o `localhost` da máquina host visto pelo emulador Android.
+
+### Rodando no Android
+
+```bash
+# Emulador Android (abre automaticamente)
+npm run android
+
+# Ou via Expo Go (QR code)
+npx expo start
+```
+
+### Telas
+
+| Aba | Tela | Funcionalidade |
+|---|---|---|
+| Timer | Timer principal | Timer circular SVG, seleção de task, start/pause/resume/stop, troca de tipo (Foco / Pausa / Pausa Longa) |
+| Projetos | Lista de projetos | Criar/editar/excluir projetos com cor personalizada |
+| Projetos | Detalhe do projeto | Tasks do projeto, marcar como concluída, barra de progresso |
+| Config | Configurações | Sliders de duração (Pomodoro, Pausa, Pausa Longa), logout |
+
+A cor do arco circular e do botão Iniciar reflete a cor do projeto selecionado.
+
 ## Decisões técnicas
 
 **NestJS** — arquitetura modular com separação clara entre controllers, services e repositórios. TypeScript end-to-end com o mobile. Escolhido em vez de Go por domínio real da stack — o desafio exige explicar cada decisão na entrevista. (A empresa migra para Go; mencionado como contexto no README.)
