@@ -23,13 +23,16 @@
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
+    "dotenv": "^17.4.2",
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
-    "web": "expo start --web"
+    "start": "APP_ENV=local expo start",
+    "android": "APP_ENV=local expo start --android",
+    "ios": "APP_ENV=local expo start --ios",
+    "web": "APP_ENV=local expo start --web",
+    "start:prod": "APP_ENV=production expo start",
+    "android:prod": "APP_ENV=production expo start --android"
   },
   "private": true
 }

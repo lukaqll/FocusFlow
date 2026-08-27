@@ -1,0 +1,36 @@
+const path = require('path');
+require('dotenv').config({
+  path: path.resolve(
+    __dirname,
+    process.env.APP_ENV === 'production' ? '.env.production' : '.env.local'
+  ),
+});
+
+module.exports = {
+  expo: {
+    name: 'FocusFlow',
+    slug: 'focusflow',
+    scheme: 'focusflow',
+    version: '1.0.0',
+    orientation: 'portrait',
+    icon: './assets/icon.png',
+    userInterfaceStyle: 'dark',
+    android: {
+      adaptiveIcon: {
+        backgroundColor: '#161624',
+        foregroundImage: './assets/android-icon-foreground.png',
+        backgroundImage: './assets/android-icon-background.png',
+        monochromeImage: './assets/android-icon-monochrome.png',
+      },
+      predictiveBackGestureEnabled: false,
+      package: 'com.focusflow.app',
+    },
+    web: {
+      favicon: './assets/favicon.png',
+    },
+    plugins: ['expo-router', 'expo-secure-store'],
+    extra: {
+      apiUrl: process.env.EXPO_PUBLIC_API_URL,
+    },
+  },
+};
