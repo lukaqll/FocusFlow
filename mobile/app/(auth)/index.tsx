@@ -10,6 +10,7 @@ import { useGoogleAuth } from '../../src/hooks/useGoogleAuth';
 import { colors } from '../../src/theme/colors';
 import { AppInput } from '../../src/components/ui/AppInput';
 import { extractFieldErrors, extractMessage, FieldErrors } from '../../src/api/errors';
+import { Ionicons } from '@expo/vector-icons';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -56,6 +57,26 @@ export default function LoginScreen() {
         <Text style={s.title}>FocusFlow</Text>
         <Text style={s.subtitle}>Mantenha o foco, um tomate por vez.</Text>
 
+
+        <TouchableOpacity
+          style={s.googleBtn}
+          onPress={signInWithGoogle}
+          disabled={googleLoading}
+        >
+          <View style={{display: 'flex', alignItems: 'center', flexDirection: 'row', gap: 7}}>
+            <Ionicons name='logo-google'color='white' size={20}/>
+            {googleLoading
+              ? <ActivityIndicator color={colors.text} />
+              : <Text style={s.googleText}>Continuar com Google</Text>}
+          </View>
+        </TouchableOpacity>
+
+        <View style={s.divider}>
+          <View style={s.dividerLine} />
+          <Text style={s.dividerText}>ou</Text>
+          <View style={s.dividerLine} />
+        </View>
+
         <View style={s.form}>
           <AppInput
             label="E-mail"
@@ -86,22 +107,6 @@ export default function LoginScreen() {
           disabled={!isFormValid || loading}
         >
           {loading ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Entrar</Text>}
-        </TouchableOpacity>
-
-        <View style={s.divider}>
-          <View style={s.dividerLine} />
-          <Text style={s.dividerText}>ou</Text>
-          <View style={s.dividerLine} />
-        </View>
-
-        <TouchableOpacity
-          style={s.googleBtn}
-          onPress={signInWithGoogle}
-          disabled={googleLoading}
-        >
-          {googleLoading
-            ? <ActivityIndicator color={colors.text} />
-            : <Text style={s.googleText}>Continuar com Google</Text>}
         </TouchableOpacity>
 
         <Text style={s.footer}>

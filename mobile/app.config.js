@@ -39,6 +39,7 @@ module.exports = {
       'expo-router',
       'expo-secure-store',
       'expo-audio',
+      '@react-native-google-signin/google-signin',
       [
         'expo-notifications',
         {

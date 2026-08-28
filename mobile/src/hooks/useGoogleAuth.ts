@@ -1,38 +1,35 @@
-import { useEffect, useState } from 'react';
-import * as Google from 'expo-auth-session/providers/google';
-import * as WebBrowser from 'expo-web-browser';
+import { useState } from 'react';
+import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import { api } from '../api/client';
 import { useAuthStore } from '../store/auth';
 
-WebBrowser.maybeCompleteAuthSession();
-
-const ANDROID_CLIENT_ID = '1059426649424-pivr85vas6dcfice3qjau9jeeqb8rtej.apps.googleusercontent.com';
-const WEB_CLIENT_ID = '1059426649424-36vr5j22077h7o65v0nr4ajkbevjrpd7.apps.googleusercontent.com';
+GoogleSignin.configure({
+  webClientId: '1059426649424-36vr5j22077h7o65v0nr4ajkbevjrpd7.apps.googleusercontent.com',
+  offlineAccess: false,
+});
 
 export function useGoogleAuth() {
   const [loading, setLoading] = useState(false);
   const { setToken } = useAuthStore();
 
-  const [request, response, promptAsync] = Google.useAuthRequest({
-    androidClientId: ANDROID_CLIENT_ID,
-    webClientId: WEB_CLIENT_ID,
-  });
-
-  useEffect(() => {
-    if (response?.type !== 'success') return;
-
-    const idToken = response.authentication?.idToken;
-    if (!idToken) return;
-
+  const signInWithGoogle = async () => {
     setLoading(true);
-    api.post<{ accessToken: string }>('/auth/google/token', { idToken })
-      .then(({ data }) => setToken(data.accessToken))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [response]);
+    try {
+      await GoogleSignin.hasPlayServices();
+      const userInfo = await GoogleSignin.signIn();
+      const idToken = userInfo.data?.idToken;
+      if (!idToken) throw new Error('ID token ausente');
 
-  return {
-    signInWithGoogle: () => promptAsync(),
-    loading: loading || !request,
+      const { data } = await api.post<{ accessToken: string }>('/auth/google/token', { idToken });
+      await setToken(data.accessToken);
+    } catch (e: any) {
+      if (e.code !== statusCodes.SIGN_IN_CANCELLED) {
+        console.error('Google Sign-In error:', e);
+      }
+    } finally {
+      setLoading(false);
+    }
   };
+
+  return { signInWithGoogle, loading };
 }

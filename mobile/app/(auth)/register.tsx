@@ -72,6 +72,27 @@ export default function RegisterScreen() {
           <Text style={s.subtitle}>Comece sua jornada de foco</Text>
         </View>
 
+        <TouchableOpacity
+          style={s.googleBtn}
+          onPress={signInWithGoogle}
+          disabled={googleLoading}
+        >
+          <View style={{display: 'flex', alignItems: 'center', flexDirection: 'row', gap: 7}}>
+            <Ionicons name='logo-google'color='white' size={20}/>
+            {googleLoading
+              ? <ActivityIndicator color={colors.text} />
+              : <Text style={s.googleText}>Continuar com Google</Text>}
+          </View>
+        </TouchableOpacity>
+
+
+        <View style={s.divider}>
+          <View style={s.dividerLine} />
+          <Text style={s.dividerText}>ou</Text>
+          <View style={s.dividerLine} />
+        </View>
+
+
         <View style={s.form}>
           <AppInput
             label="Nome completo"
@@ -118,22 +139,6 @@ export default function RegisterScreen() {
 
         <TouchableOpacity style={s.btn} onPress={handleRegister} disabled={loading}>
           {loading ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Criar conta</Text>}
-        </TouchableOpacity>
-
-        <View style={s.divider}>
-          <View style={s.dividerLine} />
-          <Text style={s.dividerText}>ou</Text>
-          <View style={s.dividerLine} />
-        </View>
-
-        <TouchableOpacity
-          style={s.googleBtn}
-          onPress={signInWithGoogle}
-          disabled={googleLoading}
-        >
-          {googleLoading
-            ? <ActivityIndicator color={colors.text} />
-            : <Text style={s.googleText}>Continuar com Google</Text>}
         </TouchableOpacity>
 
         <Text style={s.footer}>
