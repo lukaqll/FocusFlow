@@ -7,6 +7,7 @@ import { Link, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { authApi } from '../../src/api/auth';
 import { useAuthStore } from '../../src/store/auth';
+import { useGoogleAuth } from '../../src/hooks/useGoogleAuth';
 import { colors } from '../../src/theme/colors';
 import { AppInput } from '../../src/components/ui/AppInput';
 import { extractFieldErrors, extractMessage, FieldErrors } from '../../src/api/errors';
@@ -20,6 +21,7 @@ export default function RegisterScreen() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const { setToken } = useAuthStore();
   const router = useRouter();
+  const { signInWithGoogle, loading: googleLoading } = useGoogleAuth();
 
   const emailRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
@@ -118,6 +120,22 @@ export default function RegisterScreen() {
           {loading ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Criar conta</Text>}
         </TouchableOpacity>
 
+        <View style={s.divider}>
+          <View style={s.dividerLine} />
+          <Text style={s.dividerText}>ou</Text>
+          <View style={s.dividerLine} />
+        </View>
+
+        <TouchableOpacity
+          style={s.googleBtn}
+          onPress={signInWithGoogle}
+          disabled={googleLoading}
+        >
+          {googleLoading
+            ? <ActivityIndicator color={colors.text} />
+            : <Text style={s.googleText}>Continuar com Google</Text>}
+        </TouchableOpacity>
+
         <Text style={s.footer}>
           Já tem conta?{' '}
           <Link href="/(auth)" style={s.link}>Entrar</Link>
@@ -141,9 +159,22 @@ const s = StyleSheet.create({
     borderRadius: 12,
     paddingVertical: 16,
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: 16,
   },
   btnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  divider: { flexDirection: 'row', alignItems: 'center', marginBottom: 16, gap: 12 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
+  dividerText: { color: colors.textMuted, fontSize: 13 },
+  googleBtn: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    paddingVertical: 16,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: 24,
+  },
+  googleText: { color: colors.text, fontSize: 16, fontWeight: '600' },
   footer: { textAlign: 'center', color: colors.textMuted, fontSize: 14 },
   link: { color: colors.primary, fontWeight: '600' },
 });

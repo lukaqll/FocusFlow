@@ -30,6 +30,7 @@ module.exports = {
       },
       predictiveBackGestureEnabled: false,
       package: 'com.focusflow.app',
+      usesCleartextTraffic: true,
     },
     web: {
       favicon: './assets/favicon.png',
