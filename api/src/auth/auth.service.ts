@@ -59,9 +59,21 @@ export class AuthService {
 
   async handleGoogleCallback(code: string): Promise<string> {
     const { tokens } = await this.oauth2Client.getToken(code);
+    return this.findOrCreateGoogleUser(tokens.id_token!);
+  }
+
+  async verifyGoogleIdToken(idToken: string): Promise<{ accessToken: string }> {
+    const token = await this.findOrCreateGoogleUser(idToken);
+    return { accessToken: token };
+  }
+
+  private async findOrCreateGoogleUser(idToken: string): Promise<string> {
     const ticket = await this.oauth2Client.verifyIdToken({
-      idToken: tokens.id_token!,
-      audience: this.config.getOrThrow('GOOGLE_CLIENT_ID'),
+      idToken,
+      audience: [
+        this.config.getOrThrow('GOOGLE_CLIENT_ID'),
+        this.config.get('GOOGLE_ANDROID_CLIENT_ID', ''),
+      ],
     });
 
     const payload = ticket.getPayload()!;

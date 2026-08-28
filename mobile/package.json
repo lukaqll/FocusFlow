@@ -9,6 +9,7 @@
     "axios": "^1.20.0",
     "expo": "~57.0.17",
     "expo-audio": "^57.0.4",
+    "expo-auth-session": "^57.0.10",
     "expo-constants": "~57.0.15",
     "expo-file-system": "^57.0.6",
     "expo-image-picker": "^57.0.14",

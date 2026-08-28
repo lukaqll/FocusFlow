@@ -38,6 +38,7 @@ export class UsersService {
     }
 
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    if (!user.passwordHash) throw new UnauthorizedException('Conta Google não possui senha');
     const valid = await bcrypt.compare(dto.currentPassword, user.passwordHash);
     if (!valid) throw new UnauthorizedException('Senha atual incorreta');
 

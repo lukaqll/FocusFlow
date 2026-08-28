@@ -1,35 +1,38 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
-import { authApi } from '../api/auth';
+import { api } from '../api/client';
 import { useAuthStore } from '../store/auth';
+
+WebBrowser.maybeCompleteAuthSession();
+
+const ANDROID_CLIENT_ID = '1059426649424-pivr85vas6dcfice3qjau9jeeqb8rtej.apps.googleusercontent.com';
+const WEB_CLIENT_ID = '1059426649424-36vr5j22077h7o65v0nr4ajkbevjrpd7.apps.googleusercontent.com';
 
 export function useGoogleAuth() {
   const [loading, setLoading] = useState(false);
   const { setToken } = useAuthStore();
 
-  const signInWithGoogle = async () => {
+  const [request, response, promptAsync] = Google.useAuthRequest({
+    androidClientId: ANDROID_CLIENT_ID,
+    webClientId: WEB_CLIENT_ID,
+  });
+
+  useEffect(() => {
+    if (response?.type !== 'success') return;
+
+    const idToken = response.authentication?.idToken;
+    if (!idToken) return;
+
     setLoading(true);
-    try {
-      const result = await WebBrowser.openAuthSessionAsync(
-        authApi.googleAuthUrl,
-        'focusflow://auth',
-      );
+    api.post<{ accessToken: string }>('/auth/google/token', { idToken })
+      .then(({ data }) => setToken(data.accessToken))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [response]);
 
-      if (result.type === 'success') {
-        const url = new URL(result.url);
-        const token = url.searchParams.get('token');
-        const error = url.searchParams.get('error');
-
-        if (token) {
-          await setToken(token);
-        } else if (error) {
-          throw new Error('Falha no login com Google');
-        }
-      }
-    } finally {
-      setLoading(false);
-    }
+  return {
+    signInWithGoogle: () => promptAsync(),
+    loading: loading || !request,
   };
-
-  return { signInWithGoogle, loading };
 }

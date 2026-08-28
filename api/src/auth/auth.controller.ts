@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, Res } from '@nestjs/common';
 import { Response } from 'express';
+import { IsString } from 'class-validator';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { Public } from '../common/decorators/public.decorator';
 import { AuthService } from './auth.service';
@@ -41,5 +42,12 @@ export class AuthController {
     } catch {
       res.redirect('focusflow://auth?error=google_failed');
     }
+  }
+
+  @Public()
+  @Post('google/token')
+  @HttpCode(HttpStatus.OK)
+  async googleToken(@Body() body: { idToken: string }) {
+    return this.authService.verifyGoogleIdToken(body.idToken);
   }
 }
