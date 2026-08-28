@@ -12,7 +12,7 @@ import { colors } from '../theme/colors';
 type Props = {
   visible: boolean;
   onClose: () => void;
-  onSelect: (task: Task, project: Project) => void;
+  onSelect: (task: Task | null, project: Project | null) => void;
   selectedTaskId?: string | null;
 };
 
@@ -59,6 +59,7 @@ export function TaskPickerSheet({ visible, onClose, onSelect, selectedTaskId }: 
       allTasks.push({ ...task, project });
     }
   }
+  allTasks.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 
   return (
     <Modal transparent visible={visible} onRequestClose={onClose} animationType="none">
@@ -73,7 +74,7 @@ export function TaskPickerSheet({ visible, onClose, onSelect, selectedTaskId }: 
         </View>
 
         {/* Opção: nenhuma task */}
-        <TouchableOpacity style={[s.taskItem, !selectedTaskId && s.taskItemSelected]} onPress={() => { onClose(); }}>
+        <TouchableOpacity style={[s.taskItem, !selectedTaskId && s.taskItemSelected]} onPress={() => { onSelect(null, null); onClose(); }}>
           <View style={[s.dot, { backgroundColor: colors.textMuted }]} />
           <View>
             <Text style={s.taskTitle}>Foco livre</Text>

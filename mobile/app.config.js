@@ -15,6 +15,12 @@ module.exports = {
     orientation: 'portrait',
     icon: './assets/icon.png',
     userInterfaceStyle: 'dark',
+    ios: {
+      bundleIdentifier: 'com.focusflow.app',
+      infoPlist: {
+        UIBackgroundModes: ['audio'],
+      },
+    },
     android: {
       adaptiveIcon: {
         backgroundColor: '#161624',
@@ -28,7 +34,18 @@ module.exports = {
     web: {
       favicon: './assets/favicon.png',
     },
-    plugins: ['expo-router', 'expo-secure-store'],
+    plugins: [
+      'expo-router',
+      'expo-secure-store',
+      'expo-audio',
+      [
+        'expo-notifications',
+        {
+          icon: './assets/icon.png',
+          color: '#ee6055',
+        },
+      ],
+    ],
     extra: {
       apiUrl: process.env.EXPO_PUBLIC_API_URL,
     },

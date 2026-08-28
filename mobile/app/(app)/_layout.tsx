@@ -1,8 +1,12 @@
+import { useEffect } from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../src/theme/colors';
+import { requestNotificationPermission } from '../../src/notifications';
 
 export default function AppLayout() {
+  useEffect(() => { requestNotificationPermission(); }, []);
+
   return (
     <Tabs
       screenOptions={{
@@ -32,6 +36,13 @@ export default function AppLayout() {
         options={{
           title: 'Projetos',
           tabBarIcon: ({ color, size }) => <Ionicons name="folder-outline" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="stats"
+        options={{
+          title: 'Stats',
+          tabBarIcon: ({ color, size }) => <Ionicons name="bar-chart-outline" size={size} color={color} />,
         }}
       />
       <Tabs.Screen

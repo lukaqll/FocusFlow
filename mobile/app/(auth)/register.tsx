@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity, StyleSheet,
-  KeyboardAvoidingView, Platform, ActivityIndicator, Alert, ScrollView,
+  View, Text, TouchableOpacity, StyleSheet,
+  KeyboardAvoidingView, Platform, ActivityIndicator, Alert, ScrollView, TextInput, Image,
 } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { authApi } from '../../src/api/auth';
 import { useAuthStore } from '../../src/store/auth';
 import { colors } from '../../src/theme/colors';
+import { AppInput } from '../../src/components/ui/AppInput';
+import { extractFieldErrors, extractMessage, FieldErrors } from '../../src/api/errors';
 
 export default function RegisterScreen() {
   const [name, setName] = useState('');
@@ -15,44 +17,102 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const { setToken } = useAuthStore();
   const router = useRouter();
 
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
+  const confirmRef = useRef<TextInput>(null);
+
+  const clearError = (field: string) =>
+    setFieldErrors((p) => ({ ...p, [field]: '' }));
+
   const handleRegister = async () => {
-    if (!name || !email || !password || !confirm) return;
-    if (password !== confirm) { Alert.alert('Erro', 'As senhas não coincidem'); return; }
+    setFieldErrors({});
+    if (password !== confirm) {
+      setFieldErrors({ passwordConfirmation: 'As senhas não coincidem' });
+      return;
+    }
     setLoading(true);
     try {
       const { data } = await authApi.register(name.trim(), email.trim(), password, confirm);
       await setToken(data.accessToken);
-    } catch (e: any) {
-      Alert.alert('Erro', e?.response?.data?.message ?? 'Erro ao criar conta');
+    } catch (e) {
+      const fe = extractFieldErrors(e);
+      if (Object.keys(fe).length > 0) {
+        setFieldErrors(fe);
+      } else {
+        Alert.alert('Erro', extractMessage(e, 'Erro ao criar conta'));
+      }
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <KeyboardAvoidingView style={s.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={s.inner} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView
+      style={s.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <ScrollView
+        contentContainerStyle={s.inner}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         <TouchableOpacity style={s.back} onPress={() => router.back()}>
           <Ionicons name="chevron-back" size={22} color={colors.text} />
         </TouchableOpacity>
 
         <View style={s.header}>
-          <Text style={s.logo}>🍅</Text>
+          <Image source={require('../../assets/logo.png')} style={s.logo} resizeMode="contain" />
           <Text style={s.title}>Criar conta</Text>
           <Text style={s.subtitle}>Comece sua jornada de foco</Text>
         </View>
 
-        <TextInput style={s.input} placeholder="Nome completo" placeholderTextColor={colors.textMuted}
-          value={name} onChangeText={setName} />
-        <TextInput style={s.input} placeholder="E-mail" placeholderTextColor={colors.textMuted}
-          value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
-        <TextInput style={s.input} placeholder="Senha" placeholderTextColor={colors.textMuted}
-          value={password} onChangeText={setPassword} secureTextEntry />
-        <TextInput style={s.input} placeholder="Confirmar senha" placeholderTextColor={colors.textMuted}
-          value={confirm} onChangeText={setConfirm} secureTextEntry />
+        <View style={s.form}>
+          <AppInput
+            label="Nome completo"
+            value={name}
+            onChangeText={(v) => { setName(v); clearError('name'); }}
+            autoComplete="name"
+            returnKeyType="next"
+            onSubmitEditing={() => emailRef.current?.focus()}
+            error={fieldErrors.name}
+          />
+          <AppInput
+            ref={emailRef}
+            label="E-mail"
+            value={email}
+            onChangeText={(v) => { setEmail(v); clearError('email'); }}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            returnKeyType="next"
+            onSubmitEditing={() => passwordRef.current?.focus()}
+            error={fieldErrors.email}
+          />
+          <AppInput
+            ref={passwordRef}
+            label="Senha"
+            value={password}
+            onChangeText={(v) => { setPassword(v); clearError('password'); }}
+            secureTextEntry
+            returnKeyType="next"
+            onSubmitEditing={() => confirmRef.current?.focus()}
+            error={fieldErrors.password}
+          />
+          <AppInput
+            ref={confirmRef}
+            label="Confirmar senha"
+            value={confirm}
+            onChangeText={(v) => { setConfirm(v); clearError('passwordConfirmation'); }}
+            secureTextEntry
+            returnKeyType="done"
+            onSubmitEditing={handleRegister}
+            error={fieldErrors.passwordConfirmation}
+          />
+        </View>
 
         <TouchableOpacity style={s.btn} onPress={handleRegister} disabled={loading}>
           {loading ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Criar conta</Text>}
@@ -69,27 +129,18 @@ export default function RegisterScreen() {
 
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  inner: { flexGrow: 1, paddingHorizontal: 32, paddingTop: 56, paddingBottom: 32 },
+  inner: { flexGrow: 1, paddingHorizontal: 32, paddingTop: 56, paddingBottom: 40 },
   back: { marginBottom: 24, width: 36, height: 36, backgroundColor: colors.surface, borderRadius: 10, justifyContent: 'center', alignItems: 'center' },
-  header: { marginBottom: 32 },
-  logo: { fontSize: 36, marginBottom: 8 },
+  header: { marginBottom: 32, alignItems: 'center' },
+  logo: { width: 72, height: 72, marginBottom: 8 },
   title: { fontSize: 24, fontWeight: '700', color: colors.text, marginBottom: 4 },
   subtitle: { fontSize: 14, color: colors.textMuted },
-  input: {
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    color: colors.text,
-    fontSize: 15,
-    marginBottom: 12,
-  },
+  form: { gap: 12, marginBottom: 20 },
   btn: {
     backgroundColor: colors.primary,
     borderRadius: 12,
     paddingVertical: 16,
     alignItems: 'center',
-    marginTop: 8,
     marginBottom: 24,
   },
   btnText: { color: '#fff', fontSize: 16, fontWeight: '700' },

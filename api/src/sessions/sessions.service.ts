@@ -7,29 +7,68 @@ import {
 } from '@nestjs/common';
 import { Prisma, PomodoroSession, SessionStatus, SessionType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { SessionsScheduler } from './sessions.scheduler';
 import { StartSessionDto } from './dto/start-session.dto';
 
 type SessionWithRemaining = PomodoroSession & { remainingSeconds: number };
 
 @Injectable()
 export class SessionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly scheduler: SessionsScheduler,
+  ) {}
 
   async getActive(userId: string) {
-    const session = await this.prisma.pomodoroSession.findFirst({
-      where: { userId, status: { in: [SessionStatus.RUNNING, SessionStatus.PAUSED] } },
-      include: { task: { include: { project: true } } },
-    });
-    if (!session) return null;
+    const [session, cycleCount] = await Promise.all([
+      this.prisma.pomodoroSession.findFirst({
+        where: { userId, status: { in: [SessionStatus.RUNNING, SessionStatus.PAUSED] } },
+        include: { task: { include: { project: true } } },
+      }),
+      this.computeCycleCount(userId),
+      this.prisma.user.update({ where: { id: userId }, data: { lastSeenAt: new Date() } }),
+    ]);
+
+    if (!session) return { session: null, cycleCount };
 
     const enriched = this.enrichWithRemaining(session);
 
     if (session.status === SessionStatus.RUNNING && enriched.remainingSeconds === 0) {
       await this.completeSession(session.id, session.taskId, session.type);
-      return { ...enriched, status: SessionStatus.COMPLETED };
+      const updatedCycleCount = await this.computeCycleCount(userId);
+      return { session: { ...enriched, status: SessionStatus.COMPLETED }, cycleCount: updatedCycleCount };
     }
 
-    return enriched;
+    return { session: enriched, cycleCount };
+  }
+
+  private async computeCycleCount(userId: string): Promise<number> {
+    const [lastLongBreak, user] = await Promise.all([
+      this.prisma.pomodoroSession.findFirst({
+        where: { userId, type: SessionType.LONG_BREAK, status: SessionStatus.COMPLETED },
+        orderBy: { completedAt: 'desc' },
+      }),
+      this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { cycleResetAt: true } }),
+    ]);
+
+    const anchors = [lastLongBreak?.completedAt, user.cycleResetAt].filter(Boolean) as Date[];
+    const anchor = anchors.length ? new Date(Math.max(...anchors.map((d) => d.getTime()))) : null;
+
+    return this.prisma.pomodoroSession.count({
+      where: {
+        userId,
+        type: SessionType.FOCUS,
+        status: SessionStatus.COMPLETED,
+        ...(anchor ? { completedAt: { gt: anchor } } : {}),
+      },
+    });
+  }
+
+  async resetCycle(userId: string): Promise<void> {
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { cycleResetAt: new Date() },
+    });
   }
 
   async start(userId: string, dto: StartSessionDto) {
@@ -52,6 +91,10 @@ export class SessionsService {
       include: { task: { include: { project: true } } },
     });
 
+    if (user.autoMode) {
+      this.scheduler.scheduleAutoComplete(session.id, durationSeconds * 1000, userId);
+    }
+
     return this.enrichWithRemaining(session);
   }
 
@@ -63,6 +106,8 @@ export class SessionsService {
 
     const now = new Date();
     const additionalElapsed = Math.floor((now.getTime() - session.startedAt.getTime()) / 1000);
+
+    this.scheduler.cancelAutoComplete(id);
 
     return this.prisma.pomodoroSession.update({
       where: { id },
@@ -80,10 +125,18 @@ export class SessionsService {
       throw new BadRequestException('Somente sessões pausadas podem ser retomadas');
     }
 
-    return this.prisma.pomodoroSession.update({
+    const updated = await this.prisma.pomodoroSession.update({
       where: { id },
       data: { status: SessionStatus.RUNNING, startedAt: new Date(), pausedAt: null },
     });
+
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { autoMode: true } });
+    if (user.autoMode) {
+      const remainingMs = Math.max(0, updated.durationSeconds - updated.elapsedSeconds) * 1000;
+      this.scheduler.scheduleAutoComplete(id, remainingMs, userId);
+    }
+
+    return updated;
   }
 
   async complete(userId: string, id: string) {
@@ -115,6 +168,8 @@ export class SessionsService {
     if (session.status === SessionStatus.COMPLETED || session.status === SessionStatus.CANCELLED) {
       throw new BadRequestException('Sessão já encerrada');
     }
+
+    this.scheduler.cancelAutoComplete(id);
 
     return this.prisma.pomodoroSession.update({
       where: { id },

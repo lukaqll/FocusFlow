@@ -7,7 +7,7 @@ prisma:
 	cd api && ./node_modules/.bin/prisma studio
 
 prisma-migrate:
-	cd api && npx prisma migrate deploy
+	$(LOAD_NVM) && cd api && npx prisma migrate deploy
 
 api-test:
 	$(LOAD_NVM) && nvm use && cd api && npm test

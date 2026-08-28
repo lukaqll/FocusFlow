@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { useAuthStore } from '../src/store/auth';
 import { colors } from '../src/theme/colors';
+import { initNotifications } from '../src/notifications';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },
@@ -20,7 +21,10 @@ function AuthGate() {
   useEffect(() => {
     if (isLoading) return;
     const inAuth = segments[0] === '(auth)';
-    if (!token && !inAuth) router.replace('/(auth)');
+    if (!token && !inAuth) {
+      queryClient.clear();
+      router.replace('/(auth)');
+    }
     if (token && inAuth) router.replace('/(app)');
   }, [token, isLoading, segments]);
 
@@ -28,6 +32,8 @@ function AuthGate() {
 }
 
 export default function RootLayout() {
+  useEffect(() => { initNotifications(); }, []);
+
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
       <QueryClientProvider client={queryClient}>

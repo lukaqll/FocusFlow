@@ -1,5 +1,5 @@
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe } from '@nestjs/common';
+import { ValidationPipe, BadRequestException } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 
@@ -15,6 +15,14 @@ async function bootstrap() {
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
+      exceptionFactory: (errors) => {
+        const fieldErrors: Record<string, string> = {};
+        for (const error of errors) {
+          const messages = Object.values(error.constraints ?? {});
+          if (messages.length > 0) fieldErrors[error.property] = messages[0];
+        }
+        return new BadRequestException({ errors: fieldErrors });
+      },
     }),
   );
 

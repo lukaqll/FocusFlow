@@ -78,6 +78,13 @@ export class SessionsController {
     return this.sessionsService.cancel(user.id, id);
   }
 
+  @Post('reset-cycle')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Zera o ciclo atual sem apagar o histórico' })
+  resetCycle(@CurrentUser() user: RequestUser) {
+    return this.sessionsService.resetCycle(user.id);
+  }
+
   @Get('history')
   @ApiOperation({ summary: 'Histórico de sessões concluídas' })
   @ApiBadRequestResponse({ description: 'Parâmetros de filtro inválidos' })

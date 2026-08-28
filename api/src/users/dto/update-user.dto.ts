@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsOptional, IsInt, Min, Max, MinLength, MaxLength } from 'class-validator';
+import { IsString, IsOptional, IsInt, IsBoolean, Min, Max, MinLength, MaxLength } from 'class-validator';
 
 export class UpdateUserDto {
   @ApiPropertyOptional({ example: 'João Silva' })
@@ -36,4 +36,9 @@ export class UpdateUserDto {
   @Min(1)
   @Max(10)
   longBreakInterval?: number;
+
+  @ApiPropertyOptional({ example: true, description: 'Iniciar próximas sessões automaticamente' })
+  @IsOptional()
+  @IsBoolean()
+  autoMode?: boolean;
 }

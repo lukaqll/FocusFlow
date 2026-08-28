@@ -12,9 +12,25 @@ type Props = {
   active: SessionType;
   onChange: (type: SessionType) => void;
   disabled?: boolean;
+  color?: string
 };
 
-export function SessionTypeTabs({ active, onChange, disabled }: Props) {
+export function SessionTypeTabs({ active, onChange, disabled, color=colors.primary }: Props) {
+
+  const s = StyleSheet.create({
+    row: { flexDirection: 'row', gap: 8 },
+    tab: {
+      flex: 1,
+      paddingVertical: 9,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+    },
+    tabActive: { backgroundColor: color },
+    tabText: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
+    tabTextActive: { color: '#fff' },
+  });
+
   return (
     <View style={s.row}>
       {TABS.map((tab) => {
@@ -34,16 +50,4 @@ export function SessionTypeTabs({ active, onChange, disabled }: Props) {
   );
 }
 
-const s = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 8 },
-  tab: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: 10,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-  },
-  tabActive: { backgroundColor: colors.primary },
-  tabText: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
-  tabTextActive: { color: '#fff' },
-});
+

@@ -17,12 +17,44 @@ export type Session = {
   task: { id: string; title: string; project: { id: string; name: string; color: string } } | null;
 };
 
+export type ActiveSessionResponse = {
+  session: Session | null;
+  cycleCount: number;
+};
+
+export type SessionStats = {
+  totalPomodoros: number;
+  totalFocusSeconds: number;
+  completedTasks: number;
+  byDay: Record<string, number>;
+};
+
+export type HistorySession = {
+  id: string;
+  type: SessionType;
+  durationSeconds: number;
+  completedAt: string;
+  task: { id: string; title: string; project: { id: string; name: string; color: string } } | null;
+};
+
+export type HistoryResponse = {
+  sessions: HistorySession[];
+  total: number;
+  page: number;
+  pages: number;
+};
+
 export const sessionsApi = {
-  getActive: () => api.get<Session | null>('/sessions/active'),
+  getActive: () => api.get<ActiveSessionResponse>('/sessions/active'),
   start: (type: SessionType, taskId?: string) =>
     api.post<Session>('/sessions/start', { type, taskId }),
   pause: (id: string) => api.post<Session>(`/sessions/${id}/pause`),
   resume: (id: string) => api.post<Session>(`/sessions/${id}/resume`),
   complete: (id: string) => api.post<Session>(`/sessions/${id}/complete`),
   cancel: (id: string) => api.post<Session>(`/sessions/${id}/cancel`),
+  resetCycle: () => api.post('/sessions/reset-cycle'),
+  getStats: (params?: { from?: string; to?: string }) =>
+    api.get<SessionStats>('/sessions/stats', { params }),
+  getHistory: (params?: { from?: string; to?: string; page?: number }) =>
+    api.get<HistoryResponse>('/sessions/history', { params }),
 };

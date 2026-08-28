@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
-  View, Text, TouchableOpacity, StyleSheet, SafeAreaView, FlatList,
-  Modal, TextInput, Alert, ActivityIndicator,
+  View, Text, TouchableOpacity, StyleSheet, FlatList,
+  Modal, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { AppInput } from '../../../src/components/ui/AppInput';
+import { extractFieldErrors, FieldErrors } from '../../../src/api/errors';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { projectsApi, Project } from '../../../src/api/projects';
 import { colors } from '../../../src/theme/colors';
@@ -19,18 +22,35 @@ function ProjectFormModal({
   initial?: Project;
 }) {
   const qc = useQueryClient();
-  const [name, setName] = useState(initial?.name ?? '');
-  const [description, setDescription] = useState(initial?.description ?? '');
-  const [color, setColor] = useState(initial?.color ?? colors.primary);
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [color, setColor] = useState(colors.primary);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+  useEffect(() => {
+    if (visible) {
+      setName(initial?.name ?? '');
+      setDescription(initial?.description ?? '');
+      setColor(initial?.color ?? colors.primary);
+      setFieldErrors({});
+    }
+  }, [visible, initial]);
+
+  const handleError = (e: unknown) => {
+    const fe = extractFieldErrors(e);
+    if (Object.keys(fe).length > 0) setFieldErrors(fe);
+    else Alert.alert('Erro', 'Não foi possível salvar o projeto');
+  };
 
   const createMut = useMutation({
     mutationFn: () => projectsApi.create({ name: name.trim(), description: description.trim() || undefined, color }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['projects'] }); onClose(); },
-    onError: () => Alert.alert('Erro', 'Não foi possível criar o projeto'),
+    onError: handleError,
   });
   const updateMut = useMutation({
     mutationFn: () => projectsApi.update(initial!.id, { name: name.trim(), description: description.trim() || undefined, color }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['projects'] }); onClose(); },
+    onError: handleError,
   });
 
   const isEditing = !!initial;
@@ -38,14 +58,29 @@ function ProjectFormModal({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={ms.backdrop}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <View style={ms.backdrop}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}>
         <View style={ms.sheet}>
           <Text style={ms.title}>{isEditing ? 'Editar projeto' : 'Novo projeto'}</Text>
 
-          <TextInput style={ms.input} placeholder="Nome do projeto" placeholderTextColor={colors.textMuted}
-            value={name} onChangeText={setName} />
-          <TextInput style={ms.input} placeholder="Descrição (opcional)" placeholderTextColor={colors.textMuted}
-            value={description} onChangeText={setDescription} />
+          <AppInput
+            label="Nome do projeto"
+            value={name}
+            onChangeText={(v) => { setName(v); setFieldErrors((p) => ({ ...p, name: '' })); }}
+            containerStyle={ms.field}
+            error={fieldErrors.name}
+          />
+          <AppInput
+            label="Descrição (opcional)"
+            value={description}
+            onChangeText={(v) => { setDescription(v); setFieldErrors((p) => ({ ...p, description: '' })); }}
+            containerStyle={ms.field}
+            error={fieldErrors.description}
+          />
 
           <Text style={ms.colorLabel}>Cor</Text>
           <View style={ms.colorRow}>
@@ -66,7 +101,9 @@ function ProjectFormModal({
             </TouchableOpacity>
           </View>
         </View>
-      </View>
+        </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -169,7 +206,7 @@ const ms = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   sheet: { backgroundColor: colors.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 24, paddingBottom: 40 },
   title: { fontSize: 18, fontWeight: '700', color: colors.text, marginBottom: 20 },
-  input: { backgroundColor: colors.surfaceAlt, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14, color: colors.text, fontSize: 15, marginBottom: 12 },
+  field: { marginBottom: 12 },
   colorLabel: { fontSize: 13, color: colors.textMuted, fontWeight: '600', marginBottom: 10 },
   colorRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: 24 },
   colorBtn: { width: 32, height: 32, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
