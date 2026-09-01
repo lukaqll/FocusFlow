@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import { ConflictException, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { SessionStatus, SessionType } from '@prisma/client';
 import { SessionsService } from './sessions.service';
+import { SessionsScheduler } from './sessions.scheduler';
 import { PrismaService } from '../prisma/prisma.service';
 
 const mockSession = (overrides = {}) => ({
@@ -25,6 +26,7 @@ const mockUser = {
   focusDuration: 1500,
   shortBreakDuration: 300,
   longBreakDuration: 900,
+  autoMode: false,
 };
 
 const mockTask = {
@@ -35,6 +37,7 @@ const mockTask = {
 describe('SessionsService', () => {
   let service: SessionsService;
   let prisma: Record<string, any>;
+  let scheduler: Record<string, any>;
 
   beforeEach(async () => {
     prisma = {
@@ -52,13 +55,20 @@ describe('SessionsService', () => {
       },
       user: {
         findUniqueOrThrow: vi.fn(),
+        update: vi.fn(),
       },
+    };
+
+    scheduler = {
+      scheduleAutoComplete: vi.fn(),
+      cancelAutoComplete: vi.fn(),
     };
 
     const module = await Test.createTestingModule({
       providers: [
         SessionsService,
         { provide: PrismaService, useValue: prisma },
+        { provide: SessionsScheduler, useValue: scheduler },
       ],
     }).compile();
 
@@ -163,6 +173,7 @@ describe('SessionsService', () => {
         mockSession({ status: SessionStatus.PAUSED, pausedAt: new Date() }),
       );
       prisma.pomodoroSession.update.mockResolvedValue(mockSession({ status: SessionStatus.RUNNING }));
+      prisma.user.findUniqueOrThrow.mockResolvedValue({ autoMode: false });
 
       await service.resume('user-1', 'session-1');
 
@@ -233,41 +244,57 @@ describe('SessionsService', () => {
   // ─── getActive (auto-complete) ────────────────────────────────────────────
 
   describe('getActive', () => {
+    // getActive chama Promise.all com: findFirst (sessão ativa), computeCycleCount, user.update
+    // computeCycleCount chama: findFirst (lastLongBreak), user.findUniqueOrThrow (cycleResetAt), count
+    // Ordem de chamada do findFirst: 1º sessão ativa, 2º lastLongBreak dentro de computeCycleCount
+
     it('retorna null quando não há sessão ativa', async () => {
-      prisma.pomodoroSession.findFirst.mockResolvedValue(null);
+      prisma.pomodoroSession.findFirst
+        .mockResolvedValueOnce(null)  // sessão ativa
+        .mockResolvedValueOnce(null); // lastLongBreak (computeCycleCount)
+      prisma.user.findUniqueOrThrow.mockResolvedValue({ cycleResetAt: null });
+      prisma.pomodoroSession.count.mockResolvedValue(0);
+      prisma.user.update.mockResolvedValue({});
 
       const result = await service.getActive('user-1');
 
-      expect(result).toBeNull();
+      expect(result.session).toBeNull();
     });
 
     it('retorna sessão com remainingSeconds calculado', async () => {
       const startedAt = new Date(Date.now() - 100_000); // 100s atrás
-      prisma.pomodoroSession.findFirst.mockResolvedValue(
-        mockSession({ startedAt, durationSeconds: 1500, elapsedSeconds: 0 }),
-      );
+      prisma.pomodoroSession.findFirst
+        .mockResolvedValueOnce(mockSession({ startedAt, durationSeconds: 1500, elapsedSeconds: 0 })) // sessão ativa
+        .mockResolvedValueOnce(null); // lastLongBreak (computeCycleCount)
+      prisma.user.findUniqueOrThrow.mockResolvedValue({ cycleResetAt: null });
+      prisma.pomodoroSession.count.mockResolvedValue(0);
+      prisma.user.update.mockResolvedValue({});
 
       const result = await service.getActive('user-1');
 
-      expect(result.remainingSeconds).toBeLessThan(1500);
-      expect(result.remainingSeconds).toBeGreaterThan(0);
+      expect(result.session.remainingSeconds).toBeLessThan(1500);
+      expect(result.session.remainingSeconds).toBeGreaterThan(0);
     });
 
     it('auto-completa sessão RUNNING com remainingSeconds zero', async () => {
       // startedAt há 2000s → elapsed > duration (1500s) → remainingSeconds = 0
       const startedAt = new Date(Date.now() - 2_000_000);
-      prisma.pomodoroSession.findFirst.mockResolvedValue(
-        mockSession({ startedAt, durationSeconds: 1500, elapsedSeconds: 0 }),
-      );
+      prisma.pomodoroSession.findFirst
+        .mockResolvedValueOnce(mockSession({ startedAt, durationSeconds: 1500, elapsedSeconds: 0 })) // sessão ativa
+        .mockResolvedValueOnce(null)  // lastLongBreak (computeCycleCount #1)
+        .mockResolvedValueOnce(null); // lastLongBreak (computeCycleCount #2, após auto-complete)
+      prisma.user.findUniqueOrThrow.mockResolvedValue({ cycleResetAt: null });
+      prisma.pomodoroSession.count.mockResolvedValue(0);
       prisma.pomodoroSession.update.mockResolvedValue(mockSession({ status: SessionStatus.COMPLETED }));
       prisma.task.update.mockResolvedValue({});
+      prisma.user.update.mockResolvedValue({});
 
       const result = await service.getActive('user-1');
 
       expect(prisma.pomodoroSession.update).toHaveBeenCalledWith(
         expect.objectContaining({ data: expect.objectContaining({ status: SessionStatus.COMPLETED }) }),
       );
-      expect(result.status).toBe(SessionStatus.COMPLETED);
+      expect(result.session.status).toBe(SessionStatus.COMPLETED);
     });
   });
 });

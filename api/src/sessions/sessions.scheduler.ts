@@ -3,7 +3,7 @@ import { SchedulerRegistry } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { SessionStatus, SessionType } from '@prisma/client';
 
-const INACTIVITY_THRESHOLD_MS = 15 * 60 * 1000;
+const INACTIVITY_THRESHOLD_MS = 50 * 60 * 1000;
 
 @Injectable()
 export class SessionsScheduler {
